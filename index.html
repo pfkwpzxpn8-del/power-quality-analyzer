@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电源测试数据质量分析报告 - Power Quality Analyzer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#f0f2f5;color:#2c3e50;line-height:1.6}
+.container{max-width:1100px;margin:0 auto;padding:20px}
+.header{background:linear-gradient(135deg,#0d2137,#1a5276);color:#fff;padding:36px 30px;border-radius:14px 14px 0 0;text-align:center}
+.header h1{font-size:30px;letter-spacing:2px;margin-bottom:6px}
+.header .sub{font-size:14px;opacity:.8;margin-top:6px}
+.header .info{display:flex;justify-content:center;gap:30px;margin-top:16px;flex-wrap:wrap}
+.header .info span{background:rgba(255,255,255,.12);padding:6px 18px;border-radius:20px;font-size:13px}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.06);margin:16px 0;overflow:hidden;transition:transform .15s}
+.card:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(0,0,0,.1)}
+.card-title{background:#f8f9fb;padding:15px 22px;font-size:17px;font-weight:700;border-bottom:1px solid #eef0f2;display:flex;align-items:center;gap:10px}
+.card-title .icon{width:8px;height:28px;border-radius:4px}
+.card-title .icon.blue{background:#2980b9}
+.card-title .icon.green{background:#27ae60}
+.card-title .icon.red{background:#e74c3c}
+.card-title .icon.orange{background:#e67e22}
+.card-body{padding:22px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.kpi{text-align:center;padding:18px 12px;border-radius:10px;background:#f8f9fb;border:1px solid #eef0f2}
+.kpi .val{font-size:26px;font-weight:800}
+.kpi .lbl{font-size:12px;color:#888;margin-top:4px}
+.kpi.cpk-box{border-left:4px solid;background:#fff}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #eef0f2}
+th{background:#f8f9fb;font-weight:700;font-size:13px;color:#555}
+td{font-size:14px}
+.badge{display:inline-block;padding:3px 12px;border-radius:14px;font-size:12px;font-weight:700}
+.badge.pass{background:#eafaf1;color:#1e8449}
+.badge.fail{background:#fdedec;color:#c0392b}
+.badge.warn{background:#fef9e7;color:#b7950b}
+.chart-wrap{position:relative;width:100%;margin:10px 0}
+.chart-wrap canvas{width:100%!important}
+.anom-scroll{max-height:420px;overflow-y:auto}
+.footer{text-align:center;padding:24px;color:#aaa;font-size:13px}
+.section-desc{font-size:13px;color:#888;margin-bottom:14px}
+.highlight-row{font-weight:600}
+@media(max-width:768px){.kpi-grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+  <h1>⚡ 电源测试数据质量分析报告</h1>
+  <div class="sub">长城电源 — 质量助理工程师面试展示项目 | Power Quality Analyzer v1.0</div>
+  <div class="info">
+    <span>📦 产品：12V 直流电源</span>
+    <span>📏 规格：11.80V ~ 12.20V</span>
+    <span id="report-date"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="icon blue"></span>📊 质量指标总览 (KPI Dashboard)</div>
+  <div class="card-body">
+    <div class="kpi-grid" id="kpi-grid"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="icon green"></span>📈 电压分布直方图（含规格线 & 正态拟合）</div>
+  <div class="card-body">
+    <div class="chart-wrap"><canvas id="histChart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="icon orange"></span>📉 批次不良率趋势图（每批20件）</div>
+  <div class="card-body">
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="icon red"></span>🔴 异常数据明细（不良样品清单）</div>
+  <div class="card-body">
+    <div class="section-desc">超出规格范围 11.80V ~ 12.20V 的样品，按偏差量降序排列</div>
+    <div class="anom-scroll">
+      <table><thead><tr><th>#</th><th>样品编号</th><th>测试值 (V)</th><th>异常类型</th><th>偏差量 (V)</th></tr></thead>
+      <tbody id="anom-table"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="icon blue"></span>📋 规格与判定详情</div>
+  <div class="card-body" id="spec-table"></div>
+</div>
+
+<div class="footer">
+  Power Quality Analyzer v1.0 | 长城电源质量助理工程师面试展示项目<br>
+  报告由浏览器端自动计算生成 | <span id="footer-date"></span>
+</div>
+
+</div>
+
+<script>
+// ==================== 内嵌测试数据 (200条12V电源电压) ====================
+const RAW_DATA = [
+  11.9987,11.9486,12.0327,11.9802,12.0723,12.0100,11.9891,12.0145,11.9514,12.0256,
+  12.0109,11.9943,11.9957,12.0619,12.0170,12.0027,11.9689,12.0035,12.0399,12.0472,
+  12.0473,11.9369,11.9971,12.0096,11.9630,11.9606,12.0331,11.9561,12.2602,11.9848,
+  12.0524,11.9691,12.0671,12.0458,12.0220,11.9469,12.0442,11.9813,11.9672,12.0160,
+  12.0701,12.0618,11.9812,12.0339,12.0181,12.0365,11.9947,11.9999,11.9536,11.9678,
+  11.9831,11.9792,12.0800,11.9439,11.9676,11.9866,12.0234,11.9600,12.0345,12.0629,
+  11.9937,12.0426,11.9804,11.6981,11.9650,11.9887,12.0404,12.0114,11.9605,11.9484,
+  12.0375,12.0128,11.9637,11.9871,12.0091,11.9753,12.0303,12.0538,12.0928,12.0371,
+  12.0173,11.9972,12.0502,12.0326,11.9922,11.9755,11.9306,11.9751,12.0069,11.9829,
+  11.9077,12.0022,12.0474,11.9682,11.9218,12.0235,12.0232,11.9876,11.9618,11.9518,
+  11.9760,11.9956,12.0344,12.0725,12.0328,12.0696,12.0335,12.0326,11.9949,12.0716,
+  11.9601,11.9954,11.9701,11.9578,11.9478,12.0102,12.0274,12.0576,12.0036,11.9143,
+  11.9612,11.9888,11.9369,12.0222,12.0046,12.2815,12.0398,11.9648,12.0207,12.0020,
+  12.0019,11.9905,12.0416,11.9894,11.9828,12.0061,12.0330,12.0537,11.9982,11.9731,
+  12.0815,12.0601,12.0165,12.0299,11.9975,12.0312,12.0147,11.9811,11.9638,12.0070,
+  11.9632,11.9743,11.9217,11.9808,11.9847,12.0453,11.9915,12.0436,12.0718,12.0356,
+  11.9148,12.0642,12.0633,12.3248,12.0181,12.0286,11.9327,12.0519,12.0095,11.9497,
+  12.0184,11.9843,11.9926,11.9609,12.0089,12.1052,12.0403,11.9336,12.0025,12.0759,
+  11.6809,11.9780,12.0315,12.0181,12.0375,11.8950,12.0701,11.6342,11.9976,12.3462,
+  12.0137,12.0540,11.9854,12.0371,11.6348,11.9931,11.9983,12.0078,12.3562,11.9618
+];
+
+const USL = 12.20, LSL = 11.80;
+const N = RAW_DATA.length;
+const BATCH_SIZE = 20;
+const TARGET = (USL + LSL) / 2;
+
+// ==================== 统计计算 ====================
+function mean(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length; }
+function std(arr, m){ m=m||mean(arr); return Math.sqrt(arr.reduce((s,v)=>s+(v-m)**2,0)/(arr.length-1)); }
+function median(arr){ const s=[...arr].sort((a,b)=>a-b); const mid=Math.floor(s.length/2); return s.length%2?s[mid]:(s[mid-1]+s[mid])/2; }
+
+const mu = mean(RAW_DATA);
+const sigma = std(RAW_DATA, mu);
+const rng = Math.max(...RAW_DATA) - Math.min(...RAW_DATA);
+const med = median(RAW_DATA);
+const minV = Math.min(...RAW_DATA);
+const maxV = Math.max(...RAW_DATA);
+
+const defectMask = RAW_DATA.map(v => (v < LSL || v > USL));
+const defectCount = defectMask.filter(Boolean).length;
+const passCount = N - defectCount;
+const defectRate = defectCount / N * 100;
+const yieldRate = passCount / N * 100;
+
+const cp = (USL - LSL) / (6 * sigma);
+const cpu = (USL - mu) / (3 * sigma);
+const cpl = (mu - LSL) / (3 * sigma);
+const cpk = Math.min(cpu, cpl);
+const k = Math.abs(mu - TARGET) / ((USL - LSL) / 2);
+
+let cpkGrade, cpkColor;
+if(cpk>=1.67){cpkGrade='A+ 制程能力优秀';cpkColor='#1e8449'}
+else if(cpk>=1.33){cpkGrade='A 制程能力充足';cpkColor='#27ae60'}
+else if(cpk>=1.0){cpkGrade='B 制程能力尚可';cpkColor='#f39c12'}
+else if(cpk>=0.67){cpkGrade='C 制程能力不足';cpkColor='#e67e22'}
+else{cpkGrade='D 制程严重不足';cpkColor='#e74c3c'}
+
+// ==================== UI: 日期 ====================
+const now = new Date().toLocaleString('zh-CN',{hour12:false});
+document.getElementById('report-date').textContent = '🕐 报告时间：'+now;
+document.getElementById('footer-date').textContent = now;
+
+// ==================== KPI 卡片 ====================
+const kpis = [
+  {v:N,u:'',l:'样本总数',c:'#2c3e50'},
+  {v:mu.toFixed(4),u:' V',l:'均值',c:'#2980b9'},
+  {v:sigma.toFixed(4),u:' V',l:'标准差',c:'#2980b9'},
+  {v:rng.toFixed(4),u:' V',l:'极差',c:'#8e44ad'},
+  {v:yieldRate.toFixed(2),u:'%',l:'合格率',c:'#27ae60'},
+  {v:defectRate.toFixed(2),u:'%',l:'不良率',c:'#e74c3c'},
+  {v:cpk.toFixed(4),u:'',l:'CPK',c:cpkColor,grade:cpkGrade},
+  {v:cp.toFixed(4),u:'',l:'CP (精度)',c:'#2980b9'},
+];
+document.getElementById('kpi-grid').innerHTML = kpis.map(k=>
+  `<div class="kpi${k.grade?' cpk-box':''}" style="${k.grade?'border-left-color:'+k.c:''}">
+    <div class="val" style="color:${k.c}">${k.v}<span style="font-size:14px;font-weight:400">${k.u}</span></div>
+    <div class="lbl">${k.l}${k.grade?'<br><span style="font-size:11px;color:'+k.c+'">'+k.grade+'</span>':''}</div>
+  </div>`
+).join('');
+
+// ==================== 异常数据 ====================
+const anomalies = [];
+RAW_DATA.forEach((v,i)=>{
+  if(v<LSL||v>USL){
+    anomalies.push({
+      id:'PSU-'+String(i+1).padStart(4,'0'),
+      val:v,
+      type:v>USL?'超上限':'超下限',
+      dev:v>USL?(v-USL):(LSL-v)
+    });
+  }
+});
+anomalies.sort((a,b)=>b.dev-a.dev);
+
+if(anomalies.length>0){
+  document.getElementById('anom-table').innerHTML = anomalies.map((a,i)=>
+    `<tr style="background:${a.type==='超上限'?'#fff0f0':'#fff5e0'}">
+      <td>${i+1}</td><td>${a.id}</td><td><b>${a.val.toFixed(4)}</b></td>
+      <td><span class="badge ${a.type==='超上限'?'fail':'warn'}">${a.type}</span></td>
+      <td>${a.dev.toFixed(4)}</td></tr>`
+  ).join('');
+}else{
+  document.getElementById('anom-table').innerHTML='<tr><td colspan="5" style="text-align:center;color:green;padding:20px">✅ 全部合格，无异常数据</td></tr>';
+}
+
+// ==================== 规格详情表 ====================
+document.getElementById('spec-table').innerHTML = `
+<table>
+<tr><th>项目</th><th>数值</th><th>项目</th><th>数值</th></tr>
+<tr><td>规格下限 LSL</td><td><b>${LSL.toFixed(2)} V</b></td><td>规格上限 USL</td><td><b>${USL.toFixed(2)} V</b></td></tr>
+<tr><td>规格中心 T</td><td>${TARGET.toFixed(2)} V</td><td>偏移度 k</td><td>${k.toFixed(4)}</td></tr>
+<tr><td>中位数</td><td>${med.toFixed(4)} V</td><td>最小值 / 最大值</td><td>${minV.toFixed(4)} / ${maxV.toFixed(4)} V</td></tr>
+<tr><td>合格数量</td><td style="color:#27ae60;font-weight:700">${passCount}</td><td>不良数量</td><td style="color:#e74c3c;font-weight:700">${defectCount}</td></tr>
+<tr><td>CPU (上限能力)</td><td>${cpu.toFixed(4)}</td><td>CPL (下限能力)</td><td>${cpl.toFixed(4)}</td></tr>
+</table>`;
+
+// ==================== 直方图 ====================
+const bins=25;
+const binW=(maxV-minV)/bins;
+const histData=new Array(bins).fill(0);
+const binEdges=[];
+for(let i=0;i<=bins;i++)binEdges.push(minV+i*binW);
+RAW_DATA.forEach(v=>{
+  let idx=Math.floor((v-minV)/binW);
+  if(idx>=bins)idx=bins-1;
+  if(idx<0)idx=0;
+  histData[idx]++;
+});
+const binCenters=binEdges.slice(0,-1).map((e,i)=>e+binW/2);
+
+// 正态拟合曲线
+function normPdf(x){return Math.exp(-0.5*((x-mu)/sigma)**2)/(sigma*Math.sqrt(2*Math.PI))*N*binW;}
+
+const histCtx=document.getElementById('histChart').getContext('2d');
+new Chart(histCtx,{
+  type:'bar',
+  data:{
+    labels:binCenters.map(c=>c.toFixed(3)),
+    datasets:[
+      {label:'频数',data:histData,backgroundColor:histData.map((_,i)=>{
+        const c=binCenters[i];return(c<LSL||c>USL)?'rgba(220,50,50,.7)':'rgba(70,130,180,.75)';
+      }),borderColor:'#fff',borderWidth:1},
+      {label:'正态拟合',data:binCenters.map(c=>normPdf(c)),type:'line',
+       borderColor:'rgba(39,174,96,.7)',borderWidth:2,pointRadius:0,fill:false,tension:.4},
+    ]
+  },
+  options:{
+    responsive:true,
+    plugins:{
+      legend:{labels:{usePointStyle:true,pointStyle:'rect'}},
+      annotation:undefined,
+      tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.dataset.label==='频数'?ctx.raw:ctx.raw.toFixed(1))}}
+    },
+    scales:{
+      x:{title:{display:true,text:'输出电压 (V)',font:{size:13}}},
+      y:{title:{display:true,text:'频数',font:{size:13}}}
+    }
+  },
+  plugins:[{
+    id:'specLines',
+    afterDraw(chart){
+      const ctx=chart.ctx, xAxis=chart.scales.x, yAxis=chart.scales.y;
+      ctx.save();
+      [LSL,USL,mu].forEach((v,i)=>{
+        const x=xAxis.getPixelForValue(v);
+        ctx.beginPath();ctx.moveTo(x,yAxis.top);ctx.lineTo(x,yAxis.bottom);
+        ctx.strokeStyle=i===2?'#27ae60':'#e74c3c';
+        ctx.lineWidth=i===2?2:2;
+        ctx.setLineDash(i===2?[]:[6,4]);
+        ctx.stroke();
+        ctx.fillStyle=ctx.strokeStyle;
+        ctx.font='bold 12px "Microsoft YaHei"';
+        const label=i===2?`均值 ${v.toFixed(2)}V`:`${i===0?'LSL':'USL'} ${v.toFixed(2)}V`;
+        ctx.fillText(label,x+4,yAxis.top+16+i*18);
+      });
+      // 合格区域半透明
+      const x1=xAxis.getPixelForValue(LSL),x2=xAxis.getPixelForValue(USL);
+      ctx.fillStyle='rgba(39,174,96,.06)';
+      ctx.fillRect(x1,yAxis.top,x2-x1,yAxis.bottom-yAxis.top);
+      ctx.restore();
+    }
+  }]
+});
+
+// ==================== 趋势图 ====================
+const batchLabels=[],batchDefectRates=[],cumDefects=[],cumTotals=[];
+let cumD=0,cumT=0;
+for(let s=0;s<N;s+=BATCH_SIZE){
+  const end=Math.min(s+BATCH_SIZE,N);
+  const batch=RAW_DATA.slice(s,end);
+  const d=batch.filter(v=>v<LSL||v>USL).length;
+  batchLabels.push('#'+(s+1)+'-'+end);
+  batchDefectRates.push(d/batch.length*100);
+  cumD+=d;cumT+=batch.length;
+  cumDefects.push(cumD/cumT*100);
+}
+
+const trendCtx=document.getElementById('trendChart').getContext('2d');
+new Chart(trendCtx,{
+  type:'line',
+  data:{
+    labels:batchLabels,
+    datasets:[
+      {label:'批次不良率 (%)',data:batchDefectRates,borderColor:'#e74c3c',
+       backgroundColor:'rgba(231,76,60,.1)',fill:true,tension:.3,
+       pointRadius:5,pointBackgroundColor:'#e74c3c'},
+      {label:'累计不良率 (%)',data:cumDefects,borderColor:'#e67e22',
+       borderDash:[6,3],tension:.3,
+       pointRadius:4,pointBackgroundColor:'#e67e22',pointStyle:'rect'},
+    ]
+  },
+  options:{
+    responsive:true,
+    plugins:{
+      legend:{labels:{usePointStyle:true}}
+    },
+    scales:{
+      y:{title:{display:true,text:'不良率 (%)',font:{size:13}},min:0}
+    }
+  }
+});
+</script>
+</body>
+</html>
