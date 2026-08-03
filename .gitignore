@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .DS_Store
 venv/
+
+# 每次分析自动生成的报告与图表（output/index.html 为手工维护的静态页，保留跟踪）
+output/quality_report*.html
+output/histogram.png
+output/trend_chart.png

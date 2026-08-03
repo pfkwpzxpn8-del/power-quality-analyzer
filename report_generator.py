@@ -7,6 +7,9 @@ import pandas as pd
 from pathlib import Path
 from datetime import datetime
 
+# HTML 自动刷新间隔（秒）：监控模式下浏览器每隔该秒数自动刷新，展示最新报告
+REFRESH_INTERVAL = 60
+
 
 def generate_html_report(
     metrics_summary: dict,
@@ -15,8 +18,14 @@ def generate_html_report(
     trend_path: str,
     raw_df: pd.DataFrame,
     output_dir: str = "./output",
+    report_name: str = "quality_report.html",
 ) -> str:
-    """生成完整的 HTML 质量分析报告"""
+    """生成完整的 HTML 质量分析报告
+
+    report_name : 报告文件名（默认 quality_report.html）。
+                  每次生成除主报告外，还会保存一份带时间戳的历史副本
+                  （如 quality_report_20260803_153000.html），方便追溯。
+    """
 
     s = metrics_summary
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -64,6 +73,8 @@ def generate_html_report(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 实时监测：浏览器每隔 REFRESH_INTERVAL 秒自动刷新，展示最新报告 -->
+<meta http-equiv="refresh" content="{REFRESH_INTERVAL}">
 <title>电源测试数据质量分析报告</title>
 <style>
     * {{ margin:0; padding:0; box-sizing:border-box; }}
@@ -102,7 +113,7 @@ def generate_html_report(
 
   <div class="header">
     <h1>电源测试数据质量分析报告</h1>
-    <div class="subtitle">长城电源 — 质量助理工程师面试展示项目 | 报告生成时间: {now}</div>
+    <div class="subtitle">长城电源 | 报告生成时间: {now}</div>
   </div>
 
   <!-- KPI 指标卡片 -->
@@ -174,7 +185,7 @@ def generate_html_report(
   </div>
 
   <div class="footer">
-    Power Quality Analyzer v1.0 | 长城电源质量助理工程师面试展示项目<br>
+    Power Quality Analyzer v1.0 | 长城电源<br>
     报告由 Python 自动生成 | {now}
   </div>
 
@@ -182,7 +193,17 @@ def generate_html_report(
 </body>
 </html>"""
 
-    path = Path(output_dir) / "quality_report.html"
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 主报告：覆盖写入（监控模式下浏览器每 60s 自动刷新查看最新结果）
+    path = out_dir / report_name
     path.write_text(html, encoding="utf-8")
     print(f"  [报告] HTML 报告已保存: {path}")
+
+    # 历史副本：带时间戳保存，方便追溯每次分析结果
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup_path = out_dir / f"{Path(report_name).stem}_{stamp}{Path(report_name).suffix}"
+    backup_path.write_text(html, encoding="utf-8")
+    print(f"  [备份] 历史报告副本: {backup_path}")
     return str(path)

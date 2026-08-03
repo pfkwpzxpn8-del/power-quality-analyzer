@@ -1,11 +1,11 @@
 """
 Power Quality Analyzer - 电源测试数据质量分析系统 主程序
-长城电源质量助理工程师面试展示项目
 
 运行方式:
     python main.py                       # 自动读取 data/ 目录内最新 CSV/Excel；目录为空则演示模式
     python main.py 数据.csv              # 显式指定文件
     python main.py 数据.csv --mapping "电压值=Voltage, 电流值=Current"
+    python main.py --output 我的报告.html  # 自定义报告文件名（默认 quality_report.html）
 """
 
 from __future__ import annotations   # 让 dict | None 等注解在 Python 3.8/3.9 下也可用
@@ -24,10 +24,13 @@ OUTPUT_DIR = "./output"
 
 
 def run_analysis(file_path, usl: float = 12.2, lsl: float = 11.8,
-                 column_mapping: dict | None = None):
+                 column_mapping: dict | None = None,
+                 report_name: str = "quality_report.html"):
     """执行完整的质量分析流程
 
-    file_path 为 None → 演示模式，由 DataLoader 自动生成模拟数据。
+    file_path   为 None → 演示模式，由 DataLoader 自动生成模拟数据。
+    report_name 报告文件名（默认 quality_report.html），
+                每次分析还会同时保存一份带时间戳的历史副本。
     """
     Path(OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
 
@@ -65,6 +68,7 @@ def run_analysis(file_path, usl: float = 12.2, lsl: float = 11.8,
         trend_path=trend_path,
         raw_df=df,
         output_dir=OUTPUT_DIR,
+        report_name=report_name,
     )
 
     # ========== 完成 ==========
@@ -102,18 +106,22 @@ def pick_latest_data_file() -> Path | None:
 if __name__ == "__main__":
     print("=" * 50)
     print("  Power Quality Analyzer - 电源测试数据质量分析系统")
-    print("  长城电源 质量助理工程师 面试展示项目")
     print("=" * 50)
 
-    # 命令行参数：位置参数为数据文件，--mapping 指定列名映射
+    # 命令行参数：位置参数为数据文件，--mapping 指定列名映射，--output 指定报告文件名
     argv = sys.argv[1:]
     mapping = {}
+    report_name = "quality_report.html"
     while "--mapping" in argv:
         i = argv.index("--mapping")
         for pair in argv.pop(i + 1).split(","):
             if "=" in pair:
                 k, v = pair.split("=", 1)
                 mapping[k.strip()] = v.strip()
+        argv.pop(i)
+    if "--output" in argv:
+        i = argv.index("--output")
+        report_name = argv.pop(i + 1)
         argv.pop(i)
 
     data_file = argv[0] if argv else None   # 显式指定文件优先
@@ -135,4 +143,4 @@ if __name__ == "__main__":
     print(f"  产品规格: {LSL}V ~ {USL}V (12V电源)")
 
     # 执行分析
-    run_analysis(data_file, USL, LSL, column_mapping=mapping)
+    run_analysis(data_file, USL, LSL, column_mapping=mapping, report_name=report_name)

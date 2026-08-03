@@ -22,3 +22,7 @@ COLUMN_MAPPING = {}
 # 产品规格限（12V 电源默认值，可按产品修改）——供主程序/CLI 使用
 USL = 12.2   # 规格上限
 LSL = 11.8   # 规格下限
+
+# 实时监测模式配置（monitor.py 使用）
+# monitor.py 每隔 MONITOR_INTERVAL 秒扫描一次 data/ 文件夹，发现新数据自动分析
+MONITOR_INTERVAL = 60   # 扫描间隔（秒）
