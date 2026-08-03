@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}上传数据 - 电源质量实时监测系统{% endblock %}
+{% block content %}
+<h4>上传产线数据</h4>
+<p class="text-muted">支持 CSV / Excel（.csv / .xlsx / .xls），上传后自动分析并跳转到报告页。</p>
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+<form id="uploadForm" action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
+  <div id="dropZone" class="border rounded p-5 text-center bg-white" style="cursor:pointer;">
+    <p class="mb-1" style="font-size:2rem;">📁</p>
+    <p class="mb-1">拖拽文件到此处，或点击选择文件</p>
+    <p id="fileName" class="text-muted small mb-0"></p>
+  </div>
+  <input type="file" id="fileInput" name="file" accept=".csv,.xlsx,.xls" class="d-none">
+  <div class="text-center mt-3">
+    <button type="submit" class="btn btn-primary px-4">上传并分析</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+var zone = document.getElementById('dropZone');
+var input = document.getElementById('fileInput');
+zone.addEventListener('click', function () { input.click(); });
+input.addEventListener('change', function () {
+  if (input.files.length) document.getElementById('fileName').innerText = input.files[0].name;
+});
+zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('border-primary'); });
+zone.addEventListener('dragleave', function () { zone.classList.remove('border-primary'); });
+zone.addEventListener('drop', function (e) {
+  e.preventDefault();
+  zone.classList.remove('border-primary');
+  if (e.dataTransfer.files.length) {
+    input.files = e.dataTransfer.files;
+    document.getElementById('fileName').innerText = e.dataTransfer.files[0].name;
+  }
+});
+</script>
+{% endblock %}

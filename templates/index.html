@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}首页 - 电源质量实时监测系统{% endblock %}
+{% block content %}
+<div class="jumbotron">
+  <h1 class="display-4">电源质量实时监测系统</h1>
+  <p class="lead">上传产线 CSV / Excel 数据，自动完成质量指标分析、异常检测与可视化报告。</p>
+  <hr class="my-4">
+  <div class="row text-center">
+    <div class="col-md-4 mb-2">
+      <div class="card"><div class="card-body">
+        <h6 class="text-muted">最近分析时间</h6>
+        <h4>{{ last_analysis or '暂无' }}</h4>
+      </div></div>
+    </div>
+    <div class="col-md-4 mb-2">
+      <div class="card"><div class="card-body">
+        <h6 class="text-muted">data/ 数据文件数</h6>
+        <h4>{{ file_count }}</h4>
+      </div></div>
+    </div>
+    <div class="col-md-4 mb-2">
+      <div class="card"><div class="card-body">
+        <h6 class="text-muted">最新数据文件</h6>
+        <h4 class="text-truncate" title="{{ latest_name }}">{{ latest_name or '（空）' }}</h4>
+      </div></div>
+    </div>
+  </div>
+  <div class="mt-4 text-center">
+    <a class="btn btn-primary btn-lg mr-2" href="{{ url_for('upload') }}">📤 上传数据</a>
+    <a class="btn btn-success btn-lg" href="{{ url_for('report') }}">📊 查看报告</a>
+  </div>
+</div>
+{% endblock %}

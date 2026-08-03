@@ -26,3 +26,9 @@ LSL = 11.8   # 规格下限
 # 实时监测模式配置（monitor.py 使用）
 # monitor.py 每隔 MONITOR_INTERVAL 秒扫描一次 data/ 文件夹，发现新数据自动分析
 MONITOR_INTERVAL = 60   # 扫描间隔（秒）
+
+# Web 服务配置（app.py 使用）
+# 默认监听 0.0.0.0:5000，允许局域网内其他电脑通过 http://<本机IP>:5000 访问
+WEB_HOST = "0.0.0.0"
+WEB_PORT = 5000
+WEB_DEBUG = False   # 生产/演示建议 False；True 仅用于本地调试

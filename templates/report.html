@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}质量分析报告 - 电源质量实时监测系统{% endblock %}
+{% block content %}
+{% if has_report %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4 class="mb-0">质量分析报告 <small class="text-muted">（页面每 60 秒自动刷新）</small></h4>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('history') }}">📜 历史记录</a>
+</div>
+<iframe src="{{ report_url }}"
+        style="width:100%;height:80vh;border:1px solid #dee2e6;border-radius:8px;background:#fff;"></iframe>
+{% else %}
+<div class="alert alert-warning">
+  暂无报告。请先 <a href="{{ url_for('upload') }}" class="alert-link">上传数据</a> 生成分析报告。
+</div>
+{% endif %}
+{% endblock %}

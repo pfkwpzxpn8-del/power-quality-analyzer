@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}正在分析 - 电源质量实时监测系统{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <div class="spinner-border text-primary" style="width:3rem;height:3rem;"></div>
+  <h4 class="mt-3">正在分析数据...</h4>
+  <p class="text-muted">文件：{{ filename }}</p>
+  <p id="status" class="text-muted">正在准备...</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function poll() {
+  fetch('/api/analysis_status')
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      document.getElementById('status').innerText = s.message;
+      if (!s.running) {
+        window.location.href = '{{ url_for("report") }}';
+      } else {
+        setTimeout(poll, 1000);
+      }
+    })
+    .catch(function () { setTimeout(poll, 1000); });
+}
+window.addEventListener('load', poll);
+</script>
+{% endblock %}

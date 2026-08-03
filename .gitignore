@@ -7,3 +7,6 @@ venv/
 output/quality_report*.html
 output/histogram.png
 output/trend_chart.png
+
+# Web 上传 / monitor 监控的产线数据文件（生产数据不纳入版本控制）
+data/

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}历史记录 - 电源质量实时监测系统{% endblock %}
+{% block content %}
+<h4>历史报告记录</h4>
+<p class="text-muted">每次分析都会自动保存一份带时间戳的报告副本，点击文件名可查看该时刻的快照。</p>
+{% if items %}
+<table class="table table-hover bg-white">
+  <thead class="thead-light">
+    <tr><th style="width:25%;">报告时间</th><th>文件名</th><th style="width:15%;">操作</th></tr>
+  </thead>
+  <tbody>
+  {% for it in items %}
+    <tr>
+      <td>{{ it.display }}</td>
+      <td><code>{{ it.name }}</code></td>
+      <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('history_view', filename=it.name) }}">查看</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="alert alert-info">暂无历史报告。上传数据后，每次分析会自动保存带时间戳的副本。</div>
+{% endif %}
+{% endblock %}

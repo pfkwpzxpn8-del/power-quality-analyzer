@@ -25,14 +25,16 @@ OUTPUT_DIR = "./output"
 
 def run_analysis(file_path, usl: float = 12.2, lsl: float = 11.8,
                  column_mapping: dict | None = None,
-                 report_name: str = "quality_report.html"):
+                 report_name: str = "quality_report.html",
+                 output_dir: str = "./output"):
     """执行完整的质量分析流程
 
     file_path   为 None → 演示模式，由 DataLoader 自动生成模拟数据。
     report_name 报告文件名（默认 quality_report.html），
                 每次分析还会同时保存一份带时间戳的历史副本。
+    output_dir  图表/报告的输出目录（Web 端可传临时目录实现任务隔离，默认 ./output）。
     """
-    Path(OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
 
     # ========== 1. 加载数据（统一走 DataLoader）==========
     print("\n[1/5] 加载测试数据...")
@@ -56,8 +58,8 @@ def run_analysis(file_path, usl: float = 12.2, lsl: float = 11.8,
 
     # ========== 4. 生成图表 ==========
     print("\n[4/5] 生成质量图表...")
-    hist_path = generate_histogram(df["Voltage"], usl, lsl, OUTPUT_DIR)
-    trend_path = generate_trend_chart(df, usl, lsl, batch_size=20, output_dir=OUTPUT_DIR)
+    hist_path = generate_histogram(df["Voltage"], usl, lsl, output_dir)
+    trend_path = generate_trend_chart(df, usl, lsl, batch_size=20, output_dir=output_dir)
 
     # ========== 5. 生成报告 ==========
     print("\n[5/5] 生成 HTML 报告...")
@@ -67,7 +69,7 @@ def run_analysis(file_path, usl: float = 12.2, lsl: float = 11.8,
         histogram_path=hist_path,
         trend_path=trend_path,
         raw_df=df,
-        output_dir=OUTPUT_DIR,
+        output_dir=output_dir,
         report_name=report_name,
     )
 
