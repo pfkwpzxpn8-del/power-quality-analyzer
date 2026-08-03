@@ -3,8 +3,8 @@ Power Quality Analyzer - 电源测试数据质量分析系统 主程序
 长城电源质量助理工程师面试展示项目
 
 运行方式:
-    python main.py                       # 演示模式（自动生成模拟数据）
-    python main.py 数据.csv              # 加载真实产线数据
+    python main.py                       # 自动读取 data/ 目录内最新 CSV/Excel；目录为空则演示模式
+    python main.py 数据.csv              # 显式指定文件
     python main.py 数据.csv --mapping "电压值=Voltage, 电流值=Current"
 """
 
@@ -82,6 +82,23 @@ def generate_sample_data(output_path: str = "test_data.csv"):
     return generate_demo_data(output_path)
 
 
+# 数据目录：把产线 CSV/Excel 丢进这里，main.py 会自动读取最新修改的一个
+DATA_DIR = Path(__file__).resolve().parent / "data"
+
+
+def pick_latest_data_file() -> Path | None:
+    """扫描 data/ 目录，返回最近修改的 CSV/Excel 文件；目录为空或不存在返回 None"""
+    if not DATA_DIR.exists():
+        return None
+    candidates = []
+    for pattern in ("*.csv", "*.xlsx", "*.xls"):
+        candidates.extend(DATA_DIR.glob(pattern))
+    if not candidates:
+        return None
+    # 按文件修改时间取最新
+    return max(candidates, key=lambda p: p.stat().st_mtime)
+
+
 if __name__ == "__main__":
     print("=" * 50)
     print("  Power Quality Analyzer - 电源测试数据质量分析系统")
@@ -99,29 +116,23 @@ if __name__ == "__main__":
                 mapping[k.strip()] = v.strip()
         argv.pop(i)
 
-    data_file = argv[0] if argv else None   # None → 演示模式
+    data_file = argv[0] if argv else None   # 显式指定文件优先
+
+    # 未指定文件 → 自动读取 data/ 目录内最新修改的 CSV/Excel；目录为空则演示模式
+    if not data_file:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        latest = pick_latest_data_file()
+        if latest:
+            data_file = str(latest)
+            print(f"  [自动识别] 读取 data/ 目录最新文件: {latest.name}")
+        else:
+            print("  [演示模式] data/ 目录为空，自动生成模拟数据。")
+            print(f"              （把产线 CSV/Excel 放入 {DATA_DIR} 即可自动读取）")
 
     # 产品规格 — 12V电源
     USL = 12.2   # 规格上限
     LSL = 11.8   # 规格下限
     print(f"  产品规格: {LSL}V ~ {USL}V (12V电源)")
-
-    # 允许交互式选择（仅演示模式/无参数时）
-    if not data_file:
-        choice = input(
-            "\n请选择:\n"
-            "  [1] 使用演示数据（自动生成，向领导展示推荐）\n"
-            "  [2] 重新生成模拟数据文件\n"
-            "  [3] 输入真实数据文件路径\n"
-            "请输入选项 (1/2/3): "
-        ).strip()
-        if choice == "2":
-            data_file = generate_sample_data("test_data.csv")
-        elif choice == "3":
-            custom = input("请输入数据文件路径: ").strip()
-            data_file = custom if Path(custom).exists() else None
-            if data_file is None:
-                print(f"文件不存在: {custom}，回退到演示模式")
 
     # 执行分析
     run_analysis(data_file, USL, LSL, column_mapping=mapping)
