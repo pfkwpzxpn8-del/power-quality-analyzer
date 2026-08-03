@@ -1,0 +1,24 @@
+"""
+可选配置文件（Power Quality Analyzer）
+======================================
+不想用命令行时，在这里配置真实产线的数据路径与列名映射。
+系统加载优先级：命令行 --file > 本文件 DATA_PATH > 演示模式。
+"""
+
+# 真实产线数据文件路径（.csv / .xlsx）
+# 留空 = 未配置，系统将回退到命令行参数或演示模式
+DATA_PATH = r""
+
+# 列名映射：{文件里的列名: 标准列名}
+# 标准列名：Timestamp / Voltage / Current / THD / Frequency
+# 例：
+#   COLUMN_MAPPING = {
+#       "时间": "Timestamp",
+#       "电压值(V)": "Voltage",
+#       "电流值(A)": "Current",
+#   }
+COLUMN_MAPPING = {}
+
+# 产品规格限（12V 电源默认值，可按产品修改）——供主程序/CLI 使用
+USL = 12.2   # 规格上限
+LSL = 11.8   # 规格下限
