@@ -22,11 +22,12 @@ def generate_html_report(
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     # 异常数据表格行
+    # 兼容两套列名：新(Voltage/SampleID)与旧(测试值(V)/样品编号)
     anomaly_rows = ""
     if len(anomaly_df) > 0:
         for _, row in anomaly_df.iterrows():
-            sample = row.get("样品编号", "-")
-            val = row["测试值(V)"]
+            sample = row.get("样品编号") or row.get("SampleID") or "-"
+            val = row.get("测试值(V)", row.get("Voltage", 0.0))
             atype = row["异常类型"]
             dev = row["偏差量(V)"]
             # 高亮行颜色
@@ -166,7 +167,7 @@ def generate_html_report(
     <div class="card-title">异常数据明细（不良样品清单）</div>
     <div class="card-body" style="max-height:400px;overflow-y:auto;">
       <table>
-        <thead><tr><th>样品编号</th><th>测试值(V)</th><th>异常类型</th><th>偏差量(V)</th></tr></thead>
+        <thead><tr><th>样品编号</th><th>测量值</th><th>异常类型</th><th>偏差量</th></tr></thead>
         <tbody>{anomaly_rows}</tbody>
       </table>
     </div>

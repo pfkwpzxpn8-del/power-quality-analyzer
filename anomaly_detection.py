@@ -8,14 +8,29 @@ import numpy as np
 
 
 def detect_anomalies(df: pd.DataFrame, usl: float, lsl: float,
-                     value_col: str = "测试值(V)") -> pd.DataFrame:
+                     value_col: str = None) -> pd.DataFrame:
     """检测并标记超出规格范围的数据点
+
+    参数
+    ----
+    df        : DataLoader 返回的 DataFrame（含 Voltage / Current 等标准列）
+    usl, lsl  : 规格上限 / 规格下限
+    value_col : 要检测的测量列。缺省自动识别：优先标准列 "Voltage"，
+                兼容旧列名 "测试值(V)"。
+                检测电流传 value_col="Current"，检测谐波传 value_col="THD" 等。
 
     返回 df 副本，新增列:
       判定结果  : "合格" / "不合格"
       异常类型  : "正常" / "超上限" / "超下限"
-      偏差量(V) : 偏离最近规格限的电压值
+      偏差量(V) : 偏离最近规格限的数值
     """
+    if value_col is None:                                  # 自动识别测量列
+        value_col = "Voltage" if "Voltage" in df.columns else "测试值(V)"
+    if value_col not in df.columns:
+        raise KeyError(
+            f"value_col={value_col!r} 不存在于 DataFrame，可用列: {list(df.columns)}"
+        )
+
     result = df.copy()
     values = result[value_col]
 

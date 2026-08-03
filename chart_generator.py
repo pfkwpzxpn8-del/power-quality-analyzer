@@ -57,8 +57,17 @@ def generate_histogram(data: pd.Series, usl: float, lsl: float,
 
 def generate_trend_chart(df: pd.DataFrame, usl: float, lsl: float,
                          batch_size: int = 20,
-                         output_dir: str = "./output") -> str:
-    """生成按批次的不良率趋势图，返回图片路径"""
+                         output_dir: str = "./output",
+                         value_col: str = None) -> str:
+    """生成按批次的不良率趋势图，返回图片路径
+
+    df        : DataLoader 返回的 DataFrame
+    value_col : 要统计的测量列。缺省自动识别：优先标准列 "Voltage"，
+                兼容旧列名 "测试值(V)"。
+    """
+    if value_col is None:                                  # 自动识别测量列
+        value_col = "Voltage" if "Voltage" in df.columns else "测试值(V)"
+
     fig, ax1 = plt.subplots(figsize=(12, 6))
 
     n = len(df)
@@ -70,7 +79,7 @@ def generate_trend_chart(df: pd.DataFrame, usl: float, lsl: float,
         end = min(start + batch_size, n)
         batch = df.iloc[start:end]
         total = len(batch)
-        defect = int(((batch["测试值(V)"] < lsl) | (batch["测试值(V)"] > usl)).sum())
+        defect = int(((batch[value_col] < lsl) | (batch[value_col] > usl)).sum())
         rate = defect / total * 100 if total else 0
         defect_rates.append(rate)
         batch_labels.append(f"#{start + 1}-{end}" if i % 3 == 0 else "")
@@ -91,8 +100,8 @@ def generate_trend_chart(df: pd.DataFrame, usl: float, lsl: float,
     # 双Y轴：累计不良率
     ax2 = ax1.twinx()
     cum_defects = np.cumsum(
-        [int(((df.iloc[s:min(s + batch_size, n)]["测试值(V)"] < lsl) |
-              (df.iloc[s:min(s + batch_size, n)]["测试值(V)"] > usl)).sum())
+        [int(((df.iloc[s:min(s + batch_size, n)][value_col] < lsl) |
+              (df.iloc[s:min(s + batch_size, n)][value_col] > usl)).sum())
          for s in batches]
     )
     cum_totals = np.cumsum([min(batch_size, n - s) for s in batches])
