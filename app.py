@@ -28,7 +28,7 @@ from flask import (Flask, request, render_template, redirect, url_for,
                    jsonify, send_from_directory, abort)
 
 import config
-from main import run_analysis, DATA_DIR
+from main import run_analysis, DATA_DIR, get_data_dirs, ensure_data_dirs
 
 # ---------------------------------------------------------------------------
 # Web 配置（优先读取 config.py，未配置时使用默认值）
@@ -155,8 +155,11 @@ def _read_report_html(path: Path) -> str:
 @app.route("/")
 def index():
     """首页：系统状态 + 入口按钮"""
-    data_files = [p for p in DATA_DIR.iterdir()
-                  if p.is_file() and p.suffix.lower() in ALLOWED_EXTS] if DATA_DIR.exists() else []
+    data_files = []
+    for d in get_data_dirs():               # data/ + config.EXTRA_DATA_DIRS
+        if d.exists():
+            data_files.extend(p for p in d.iterdir()
+                              if p.is_file() and p.suffix.lower() in ALLOWED_EXTS)
     latest = max(data_files, key=lambda p: p.stat().st_mtime) if data_files else None
     return render_template(
         "index.html",
@@ -261,7 +264,7 @@ def history_view(filename: str):
 # 启动
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_data_dirs()                      # 创建 data/ 与所有额外数据目录
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print("=" * 56)
     print("  电源质量实时监测系统 - Web 服务")

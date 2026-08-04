@@ -32,3 +32,8 @@ MONITOR_INTERVAL = 60   # 扫描间隔（秒）
 WEB_HOST = "0.0.0.0"
 WEB_PORT = 5000
 WEB_DEBUG = False   # 生产/演示建议 False；True 仅用于本地调试
+
+# 额外的数据目录（相对项目根目录）
+# 除 data/（Web 上传目录）外，这些文件夹内的 CSV/Excel 也会被自动扫描分析。
+# 例：EXTRA_DATA_DIRS = ["产线数据"]  → 把真实产线数据放进 产线数据/ 即可被自动读取
+EXTRA_DATA_DIRS = ["产线数据"]

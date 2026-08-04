@@ -24,7 +24,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # 复用 main.py 的分析函数与目录常量（monitor.py 与 main.py 同目录）
-from main import run_analysis, DATA_DIR, pick_latest_data_file
+from main import run_analysis, DATA_DIR, pick_latest_data_file, get_data_dirs, ensure_data_dirs
 
 # 默认监控间隔（秒）：config.py 未配置 MONITOR_INTERVAL 时使用
 DEFAULT_INTERVAL = 60
@@ -41,10 +41,18 @@ def _log(msg: str) -> None:
 
 
 def scan_snapshot() -> dict:
-    """扫描 data/ 下所有文件，返回 {文件名: 修改时间戳} 快照（用于对比变化）"""
-    if not DATA_DIR.exists():
-        return {}
-    return {p.name: p.stat().st_mtime for p in DATA_DIR.iterdir() if p.is_file()}
+    """扫描所有数据目录下的文件，返回 {完整路径: 修改时间戳} 快照（用于对比变化）
+
+    用完整路径作 key，避免不同目录下同名文件互相干扰。
+    """
+    snap = {}
+    for d in get_data_dirs():
+        if not d.exists():
+            continue
+        for p in d.iterdir():
+            if p.is_file():
+                snap[str(p)] = p.stat().st_mtime
+    return snap
 
 
 def analyze_once() -> None:
@@ -71,8 +79,8 @@ def main() -> None:
         except Exception:
             interval = DEFAULT_INTERVAL
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    _log(f"实时数据质量监测已启动 | 扫描间隔 {interval} 秒 | 监控目录: {DATA_DIR}")
+    ensure_data_dirs()
+    _log(f"实时数据质量监测已启动 | 扫描间隔 {interval} 秒 | 监控目录: {[str(d) for d in get_data_dirs()]}")
     _log("（按 Ctrl+C 退出监控）")
 
     # 启动时若已有数据，立即分析一次，避免等待第一个扫描周期

@@ -88,17 +88,39 @@ def generate_sample_data(output_path: str = "test_data.csv"):
     return generate_demo_data(output_path)
 
 
-# 数据目录：把产线 CSV/Excel 丢进这里，main.py 会自动读取最新修改的一个
-DATA_DIR = Path(__file__).resolve().parent / "data"
+# 项目根目录
+PROJECT_DIR = Path(__file__).resolve().parent
+
+# 数据目录：Web 上传保存到 data/；config.EXTRA_DATA_DIRS 可追加其他产线数据目录
+DATA_DIR = PROJECT_DIR / "data"
+
+
+def get_data_dirs() -> list:
+    """返回全部数据目录（data/ + config.EXTRA_DATA_DIRS 中配置的目录）"""
+    dirs = [DATA_DIR]
+    try:
+        import config
+        for name in getattr(config, "EXTRA_DATA_DIRS", []) or []:
+            dirs.append(PROJECT_DIR / name)
+    except Exception:
+        pass
+    return dirs
+
+
+def ensure_data_dirs() -> None:
+    """确保所有数据目录存在（不存在则创建）"""
+    for d in get_data_dirs():
+        d.mkdir(parents=True, exist_ok=True)
 
 
 def pick_latest_data_file() -> Path | None:
-    """扫描 data/ 目录，返回最近修改的 CSV/Excel 文件；目录为空或不存在返回 None"""
-    if not DATA_DIR.exists():
-        return None
+    """扫描全部数据目录，返回最近修改的 CSV/Excel 文件；都没有则返回 None"""
     candidates = []
-    for pattern in ("*.csv", "*.xlsx", "*.xls"):
-        candidates.extend(DATA_DIR.glob(pattern))
+    for d in get_data_dirs():
+        if not d.exists():
+            continue
+        for pattern in ("*.csv", "*.xlsx", "*.xls"):
+            candidates.extend(d.glob(pattern))
     if not candidates:
         return None
     # 按文件修改时间取最新
@@ -130,14 +152,14 @@ if __name__ == "__main__":
 
     # 未指定文件 → 自动读取 data/ 目录内最新修改的 CSV/Excel；目录为空则演示模式
     if not data_file:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        ensure_data_dirs()
         latest = pick_latest_data_file()
         if latest:
             data_file = str(latest)
-            print(f"  [自动识别] 读取 data/ 目录最新文件: {latest.name}")
+            print(f"  [自动识别] 读取数据目录最新文件: {latest}")
         else:
-            print("  [演示模式] data/ 目录为空，自动生成模拟数据。")
-            print(f"              （把产线 CSV/Excel 放入 {DATA_DIR} 即可自动读取）")
+            print("  [演示模式] 数据目录为空，自动生成模拟数据。")
+            print(f"              （把产线 CSV/Excel 放入 {[str(d) for d in get_data_dirs()]} 即可自动读取）")
 
     # 产品规格 — 12V电源
     USL = 12.2   # 规格上限
