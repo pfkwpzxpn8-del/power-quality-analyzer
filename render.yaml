@@ -1,0 +1,28 @@
+# Render.com Blueprint 配置（render.yaml）
+# =========================================
+# 作用：
+#   - 连接 GitHub 后，可通过 "New +" → "Blueprint" 一键按此配置自动创建服务；
+#   - 也可忽略本文件，按 DEPLOY_RENDER.md 手动创建 Web Service（等效配置）。
+#
+# 说明：
+#   - buildCommand 里先装中文字体（fonts-noto-cjk），否则图表中文会显示成方块；
+#   - startCommand 必须绑定 0.0.0.0:$PORT，PORT 由 Render 动态分配；
+#   - plan: free 使用免费实例（无后台任务/持久磁盘），够日常演示。
+services:
+  - type: web
+    name: power-quality-analyzer
+    runtime: python
+    plan: free
+    buildCommand: |
+      apt-get update
+      apt-get install -y --no-install-recommends fonts-noto-cjk
+      pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --timeout 120 --workers 1
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: PYTHONUNBUFFERED
+        value: "true"
+      - key: WEB_DEBUG
+        value: "false"

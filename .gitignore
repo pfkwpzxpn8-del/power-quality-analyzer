@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .DS_Store
 venv/
+node_modules/
 
 # 每次分析自动生成的报告与图表（output/index.html 为手工维护的静态页，保留跟踪）
 output/quality_report*.html

@@ -6,13 +6,39 @@
 import matplotlib
 matplotlib.use("Agg")  # 非交互后端，避免弹窗
 import matplotlib.pyplot as plt
+import matplotlib.font_manager as fm
 import numpy as np
 import pandas as pd
 from pathlib import Path
 
-# 中文字体设置
-plt.rcParams["font.sans-serif"] = ["SimHei", "Microsoft YaHei", "WenQuanYi Micro Hei", "DejaVu Sans"]
-plt.rcParams["axes.unicode_minus"] = False
+# 中文字体设置：本地 Windows 用 SimHei/微软雅黑；Linux 服务器（Render/阿里云等）
+# 用 Noto Sans CJK / WenQuanYi（需系统已安装）。运行时探测可用字体，避免图表中文变方块。
+_CJK_FONT_CANDIDATES = [
+    "SimHei",                  # Windows 黑体
+    "Microsoft YaHei",         # Windows 微软雅黑
+    "PingFang SC",             # macOS 苹方
+    "Noto Sans CJK SC",        # Linux Noto 简体中文
+    "Noto Sans SC",
+    "WenQuanYi Micro Hei",     # Linux 文泉驿微米黑
+    "WenQuanYi Zen Hei",
+    "Source Han Sans SC",      # 思源黑体
+]
+
+
+def _setup_chinese_font() -> list:
+    """探测并启用系统已安装的中文字体，返回启用的字体名列表（空 = 无中文字体）。"""
+    available = {f.name for f in fm.fontManager.ttflist}
+    chosen = [c for c in _CJK_FONT_CANDIDATES if c in available]
+    if not chosen:                       # 无任何中文字体 → 退化为默认，仅日志提示
+        print("  [字体] 警告: 未找到中文字体，图表中文可能显示为方块")
+    else:
+        print(f"  [字体] 使用中文字体: {chosen}")
+    plt.rcParams["font.sans-serif"] = chosen + ["DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+    return chosen
+
+
+_setup_chinese_font()
 
 
 def generate_histogram(data: pd.Series, usl: float, lsl: float,

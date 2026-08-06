@@ -40,6 +40,11 @@ WEB_DEBUG = getattr(config, "WEB_DEBUG", False)
 # 报告输出目录（同时作为静态资源目录，供报告内图表引用）
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
+# 在 gunicorn 等 WSGI 服务器下（不执行 __main__ 启动块）也保证目录存在，
+# 避免首个请求因 data/、output/ 不存在而报错。
+ensure_data_dirs()
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
 # 允许上传的文件类型
 ALLOWED_EXTS = {".csv", ".xlsx", ".xls"}
 
